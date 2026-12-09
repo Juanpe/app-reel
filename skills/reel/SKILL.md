@@ -36,7 +36,9 @@ Two flows per platform, so nothing but the change is on camera:
 Maestro (iOS and Android share the same YAML):
 - `appId: ${MAESTRO_APP_ID}`: reel passes the id given with `--app-id`.
 - Secrets come from `MAESTRO_*` environment variables (`${MAESTRO_DEMO_PIN}`); never put them in
-  the flow or on the command line. reel deletes Maestro's debug output, which copies them.
+  the flow or on the command line. reel deletes Maestro's debug output, which copies them, and
+  hides their values in the errors it prints. A secret typed one key at a time still shows in
+  each tap's description: give those taps and the `runFlow` around them a `label:`.
 - Tap by the text the user sees (it's what the video shows). Use a regex where needed: `27,00.€`
   for a no-break space, `OK|Ok` across platforms. When the same text is on screen twice, narrow
   it with `below:`, `above:` or `childOf:`.

@@ -62,6 +62,13 @@ class Taps(unittest.TestCase):
         self.assertEqual(found[1]["tap"]["y"], 471.0)
 
 
+class Redact(unittest.TestCase):
+    def test_hides_maestro_variables_but_not_the_app_id(self):
+        env = {"MAESTRO_DEMO_PIN": "4321", "MAESTRO_APP_ID": "com.example.app", "HOME": "/Users/x"}
+        text = maestro.redact("pin 4321 in com.example.app at /Users/x", env)
+        self.assertEqual(text, "pin ••• in com.example.app at /Users/x")
+
+
 class Parse(unittest.TestCase):
     def test_reads_maestros_output_folders(self):
         work = tempfile.mkdtemp()

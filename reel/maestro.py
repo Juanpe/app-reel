@@ -43,14 +43,27 @@ def environment(extra=None):
     return env
 
 
+_NOT_SECRET = {"MAESTRO_APP_ID", "MAESTRO_CLI_NO_ANALYTICS", "MAESTRO_DISABLE_UPDATE_CHECK"}
+
+
+def redact(text, env):
+    """Hides the values of MAESTRO_* variables (accounts, PINs) in text reel shows."""
+    for name, value in env.items():
+        if name.startswith("MAESTRO_") and name not in _NOT_SECRET and len(value) >= 3:
+            text = text.replace(value, "•••")
+    return text
+
+
 def run(flow, device, env=None, verbose=False):
     """Runs one flow. Returns the parsed result; raises ReelError with Maestro's last lines if it fails."""
     work = tempfile.mkdtemp(prefix="reel-maestro-")
     try:
         cmd = ["maestro", "--device", device, "test", "--debug-output", os.path.join(work, "debug"),
                "--test-output-dir", os.path.join(work, "out"), os.path.abspath(flow)]
-        proc = subprocess.run(cmd, env=environment(env), capture_output=True, text=True)
-        lines = [l for l in (proc.stdout + proc.stderr).splitlines()
+        full_env = environment(env)
+        proc = subprocess.run(cmd, env=full_env, capture_output=True, text=True)
+        output = redact(proc.stdout + proc.stderr, full_env)
+        lines = [l for l in output.splitlines()
                  if l.strip() and not l.startswith("WARNING:") and not set(l.strip()) <= set("│╭╮╰╯─ ")]
         if verbose:
             print("\n".join(lines))

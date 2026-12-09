@@ -13,7 +13,7 @@ web page, ready for a pull request and for social media.
 
 ## Install
 
-With [mise](https://mise.jdx.dev): `mise use "github:Juanpe/app-reel@0.1.1"`. Or clone the repo
+With [mise](https://mise.jdx.dev): `mise use "github:Juanpe/app-reel@0.1.2"`. Or clone the repo
 and put `bin/` on your PATH. It's Python 3.9+ with only the standard library, and needs:
 
 | For | Needs |
