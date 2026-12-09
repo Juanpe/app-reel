@@ -87,6 +87,12 @@ def cmd_compose(args):
     return 0
 
 
+def skill(args):
+    """Where the agent skill is, so a project's own skill can point at the installed copy."""
+    print(os.path.join(SKILL, "SKILL.md"))
+    return 0
+
+
 def install_skill(args):
     home = os.environ.get("CLAUDE_CONFIG_DIR") or os.path.expanduser("~/.claude")
     target = os.path.join(args.dir or os.path.join(home, "skills"), "reel")
@@ -139,6 +145,9 @@ def main(argv=None):
     p.add_argument("--formats", help="pr,social-9x16,social-1x1,gif,cover,post (default: the config's)")
     p.add_argument("--config")
     p.set_defaults(func=cmd_compose)
+
+    p = sub.add_parser("skill", help="print the path of the agent skill (SKILL.md) that comes with reel")
+    p.set_defaults(func=skill)
 
     p = sub.add_parser("install-skill", help="link the agent skill into Claude Code's skills folder")
     p.add_argument("--dir", help="skills folder (default: $CLAUDE_CONFIG_DIR/skills or ~/.claude/skills)")

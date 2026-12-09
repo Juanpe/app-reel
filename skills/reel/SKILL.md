@@ -82,4 +82,5 @@ middle).
 - Social media: `social-9x16.mp4` (reels, TikTok, Shorts), `social-1x1.mp4`, `cover.png` and
   `post.txt`. Hand the files to the user; never post anything yourself.
 
-`reel install-skill` links this skill into `$CLAUDE_CONFIG_DIR/skills` (or `~/.claude/skills`).
+`reel install-skill` links this skill into `$CLAUDE_CONFIG_DIR/skills` (or `~/.claude/skills`);
+`reel skill` prints where the installed copy is.

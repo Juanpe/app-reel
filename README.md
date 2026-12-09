@@ -13,7 +13,7 @@ web page, ready for a pull request and for social media.
 
 ## Install
 
-With [mise](https://mise.jdx.dev): `mise use "github:Juanpe/app-reel@0.1.0"`. Or clone the repo
+With [mise](https://mise.jdx.dev): `mise use "github:Juanpe/app-reel@0.1.1"`. Or clone the repo
 and put `bin/` on your PATH. It's Python 3.9+ with only the standard library, and needs:
 
 | For | Needs |
@@ -45,7 +45,7 @@ reel compose flows/checkout/video.json \
 Flows get the app id as `${MAESTRO_APP_ID}` and secrets as `MAESTRO_*` environment variables;
 reel deletes Maestro's debug output, which copies them. The agent skill in
 [`skills/reel/SKILL.md`](skills/reel/SKILL.md) explains how to write flows that record well;
-`reel install-skill` links it into Claude Code.
+`reel install-skill` links it into Claude Code, and `reel skill` prints where it is.
 
 ## Configure
 
