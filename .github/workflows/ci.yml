@@ -1,0 +1,23 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    # macOS: Chrome is installed, and ffmpeg comes from Homebrew.
+    runs-on: macos-15
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install ffmpeg
+        run: brew install ffmpeg
+      - name: Tests (system Python 3.9, the oldest supported)
+        run: /usr/bin/python3 -m unittest discover -s tests -t . -v
+      - name: Package
+        run: scripts/package.sh
