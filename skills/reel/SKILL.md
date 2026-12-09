@@ -6,7 +6,7 @@ description: Record a short promo-style video of a change in an app (iOS simulat
 # Videos of a change with reel
 
 `reel` records an app with Maestro (iOS, Android) or Playwright (web) and turns the recording into
-short videos: the waits cut, every platform in step, a circle on each tap, a caption per step,
+short videos: the waits cut, every platform in step, a pulse on each tap, a caption per step,
 and the brand's intro and outro. Run `reel --help` and `reel <command> --help` for every option.
 
 If the project has its own skill or a Makefile target for videos (for example `make video`), use
@@ -70,7 +70,7 @@ other: two Maestro runs at once interfere.
 
 Extract a contact sheet and read it:
 `ffmpeg -i out/x/pr.mp4 -vf "fps=2,scale=480:-1,tile=4x5" -frames:v 1 sheet.png`.
-Check that each caption matches what's on screen, the tap circles land on the right element,
+Check that each caption matches what's on screen, the tap pulses land on the right element,
 nothing private shows (real customers, tokens, the developer's own account), and the result step
 is long enough to see. Re-record when a flow raced the app (a menu closed early, a spinner in the
 middle).

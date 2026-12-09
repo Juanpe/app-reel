@@ -7,13 +7,13 @@ web page, ready for a pull request and for social media.
   (web). A setup flow runs off camera (sign in, open the screen); only the demo is recorded, on
   reel's own simulator and emulator, in the video's language, with a clean status bar (9:41).
 - **Compose** with ffmpeg: the waits are cut, the platforms are lined up step by step, every tap
-  gets a circle, every step a caption, and the brand's intro and outro go around it.
+  gets a pulse (a long press pulses while it holds), every step a caption, and the brand's intro and outro go around it.
 - **Formats:** `pr.mp4` (16:9, platforms side by side with the steps), `social-9x16.mp4`,
   `social-1x1.mp4`, `pr.gif`, `cover.png` and `post.txt`.
 
 ## Install
 
-With [mise](https://mise.jdx.dev): `mise use "github:Juanpe/app-reel@0.1.2"`. Or clone the repo
+With [mise](https://mise.jdx.dev): `mise use "github:Juanpe/app-reel@0.1.3"`. Or clone the repo
 and put `bin/` on your PATH. It's Python 3.9+ with only the standard library, and needs:
 
 | For | Needs |

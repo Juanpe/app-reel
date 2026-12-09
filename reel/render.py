@@ -38,6 +38,12 @@ def esc(text):
     return html.escape(str(text))
 
 
+# The tap pulse (seconds; PULSE_GROW is the ring's final size over the dot's).
+TAP_HOLD, LONG_HOLD = 0.2, 1.0
+DOT_POP, DOT_FADE = 0.12, 0.2
+RING_LIFE, PULSE_EVERY, PULSE_GROW = 0.55, 0.4, 2.3
+COLUMNS = 8
+
 class Renderer:
     def __init__(self, config, work):
         self.config, self.work, self.count = config, work, 0
@@ -109,6 +115,36 @@ class Renderer:
                       f"<h1 style='font-size:{size}px;max-width:{int(width * 0.82)}px'>{esc(title)}</h1></div></div>")
         return self.png(markup, width, height, f"{kind}-{width}x{height}")
 
-    def touch(self, diameter):
+    def pulse(self, diameter, long, fps):
+        """A tap as a pulse: the dot pops in under the finger and a ring grows and fades out from it,
+        once for a tap and every PULSE_EVERY seconds while a long press holds. Chrome draws every
+        frame into one sprite sheet (COLUMNS wide); returns (path, cell size, frame count)."""
         d = int(diameter)
-        return self.png(f"<div class=touch style='width:{d}px;height:{d}px'></div>", d + 8, d + 8, f"touch-{d}")
+        cell = int(d * PULSE_GROW) + 16
+        hold = LONG_HOLD if long else TAP_HOLD
+        count = int(round((hold + DOT_FADE + RING_LIFE) * fps))
+        cells = []
+        for n in range(count):
+            t = n / fps
+            pop = min(t / DOT_POP, 1)
+            scale = 0.55 + 0.45 * (1 - (1 - pop) ** 3)
+            fade = 1 - min(max(t - hold, 0) / DOT_FADE, 1)
+            rings = []
+            start = 0.0
+            while start <= hold:
+                age = t - start
+                if 0 <= age <= RING_LIFE:
+                    k = age / RING_LIFE
+                    grow = 1 + (PULSE_GROW - 1) * (1 - (1 - k) ** 2)
+                    rings.append(f"<div class=ring style='width:{d}px;height:{d}px;"
+                                 f"transform:translate(-50%,-50%) scale({grow:.3f});opacity:{0.85 * (1 - k):.3f}'></div>")
+                start += PULSE_EVERY
+                if not long:
+                    break
+            dot = (f"<div class=dot style='width:{d}px;height:{d}px;"
+                   f"transform:translate(-50%,-50%) scale({scale:.3f});opacity:{fade:.3f}'></div>") if fade > 0 else ""
+            cells.append(f"<div class=cell style='width:{cell}px;height:{cell}px'>{''.join(rings)}{dot}</div>")
+        rows = -(-count // COLUMNS)
+        markup = f"<div class=sprite style='width:{cell * COLUMNS}px'>{''.join(cells)}</div>"
+        path = self.png(markup, cell * COLUMNS, cell * rows, f"pulse-{d}-{'long' if long else 'tap'}")
+        return path, cell, count

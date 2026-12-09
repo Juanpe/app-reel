@@ -13,7 +13,7 @@ import subprocess
 import tempfile
 
 from . import ReelError, log, timeline
-from .render import Renderer, esc
+from .render import COLUMNS, Renderer, esc
 
 FPS = 30
 INTRO = 2.2
@@ -195,17 +195,22 @@ def compose_format(spec, layout_name, clips, step_starts, total, renderer, out, 
     intro = renderer.card("intro", spec.get("kicker"), spec["title"], W, H)
     outro = renderer.card("outro", None, spec["outro"], W, H)
     touch_d = max(48, int(min(b[2] for b in boxes) * 0.16))
-    touch = renderer.touch(touch_d)
+    taps = [(t, clip, box, x, y, long) for clip, box in zip(clips, boxes) for t, x, y, long in clip.synced_taps]
+    kinds = sorted({long for *_, long in taps})
+    pulses = {long: renderer.pulse(touch_d, long, FPS) for long in kinds}
 
     inputs, graph = [], []
     for clip in clips:
         inputs += ["-i", clip.synced_path]
     for f in frames:
         inputs += ["-loop", "1", "-t", f"{total:.3f}", "-i", f]
-    inputs += ["-loop", "1", "-t", f"{INTRO:.2f}", "-i", intro, "-loop", "1", "-t", f"{OUTRO:.2f}", "-i", outro,
-               "-loop", "1", "-t", f"{total:.3f}", "-i", touch]
+    inputs += ["-loop", "1", "-t", f"{INTRO:.2f}", "-i", intro, "-loop", "1", "-t", f"{OUTRO:.2f}", "-i", outro]
+    for long in kinds:
+        path, _, count = pulses[long]
+        inputs += ["-loop", "1", "-framerate", str(FPS), "-t", f"{count / FPS:.3f}", "-i", path]
     n, nf = len(clips), len(frames)
-    i_intro, i_outro, i_touch = n + nf, n + nf + 1, n + nf + 2
+    i_intro, i_outro = n + nf, n + nf + 1
+    i_pulse = {long: n + nf + 2 + k for k, long in enumerate(kinds)}
     graph.append(f"color=c={brand['canvas']}:s={W}x{H}:r={FPS}:d={total:.3f}[bg0]")
     for i, (x, y, w, h) in enumerate(boxes):
         graph.append(f"[{i}:v]scale={w}:{h}:flags=lanczos,setsar=1[p{i}]")
@@ -215,15 +220,19 @@ def compose_format(spec, layout_name, clips, step_starts, total, renderer, out, 
     for k in range(nf):
         graph.append(f"[{last}][{n + k}:v]overlay=0:0:enable='between(t,{marks[k]:.3f},{marks[k + 1] - 0.001:.3f})'[f{k}]")
         last = f"f{k}"
-    taps = [(t, clip, box, x, y, long) for clip, box in zip(clips, boxes) for t, x, y, long in clip.synced_taps]
-    if taps:
-        graph.append(f"[{i_touch}:v]format=rgba,split={len(taps)}" + "".join(f"[t{j}]" for j in range(len(taps))))
-        for j, (t, clip, (bx, by, bw, bh), x, y, long) in enumerate(taps):
-            px = bx + x * bw / clip.width - (touch_d + 8) / 2
-            py = by + y * bh / clip.height - (touch_d + 8) / 2
-            until = t + (1.1 if long else 0.45)
-            graph.append(f"[{last}][t{j}]overlay={px:.0f}:{py:.0f}:enable='between(t,{max(0, t - 0.05):.3f},{until:.3f})'[k{j}]")
-            last = f"k{j}"
+    # Each tap plays its pulse once: the sprite's frames cropped one by one, shifted to the tap.
+    for long in kinds:
+        mine = [j for j, tap in enumerate(taps) if tap[5] == long]
+        _, cell, _ = pulses[long]
+        graph.append(f"[{i_pulse[long]}:v]format=rgba,crop={cell}:{cell}:'mod(n,{COLUMNS})*{cell}':"
+                     f"'floor(n/{COLUMNS})*{cell}',split={len(mine)}" + "".join(f"[t{j}]" for j in mine))
+    for j, (t, clip, (bx, by, bw, bh), x, y, long) in enumerate(taps):
+        cell = pulses[long][1]
+        px = bx + x * bw / clip.width - cell / 2
+        py = by + y * bh / clip.height - cell / 2
+        graph.append(f"[t{j}]setpts=PTS-STARTPTS+{max(0, t - 0.05):.3f}/TB[s{j}]")
+        graph.append(f"[{last}][s{j}]overlay={px:.0f}:{py:.0f}:eof_action=pass[k{j}]")
+        last = f"k{j}"
     graph.append(f"[{last}]format=yuv420p,setsar=1[body]")
     graph.append(f"[{i_intro}:v]fps={FPS},format=yuv420p,setsar=1[intro]")
     graph.append(f"[{i_outro}:v]fps={FPS},format=yuv420p,setsar=1[outro]")
