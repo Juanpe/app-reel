@@ -6,7 +6,8 @@ description: Record a short promo-style video of a change in an app (iOS simulat
 # Videos of a change with reel
 
 `reel` records an app with Maestro (iOS, Android) or Playwright (web) and turns the recording into
-short videos: the waits cut, every platform in step, a pulse on each tap, a caption per step,
+short videos: the waits cut, every platform in step, a marker for each gesture (tap, double tap,
+long press, swipe), a caption per step,
 and the brand's intro and outro. Run `reel --help` and `reel <command> --help` for every option.
 
 If the project has its own skill or a Makefile target for videos (for example `make video`), use
@@ -39,6 +40,8 @@ Maestro (iOS and Android share the same YAML):
   the flow or on the command line. reel deletes Maestro's debug output, which copies them, and
   hides their values in the errors it prints. A secret typed one key at a time still shows in
   each tap's description: give those taps and the `runFlow` around them a `label:`.
+- Use the gesture the user would: `tapOn`, `doubleTapOn`, `longPressOn`, `swipe` (direction, or
+  `start`/`end` as percentages), `scroll`. Each gets its own marker in the video; typing gets none.
 - Tap by the text the user sees (it's what the video shows). Use a regex where needed: `27,00.€`
   for a no-break space, `OK|Ok` across platforms. When the same text is on screen twice, narrow
   it with `below:`, `above:` or `childOf:`.
@@ -49,8 +52,10 @@ Maestro (iOS and Android share the same YAML):
 - Data the flow creates must look real (names, products, amounts); never test names like
   "Prueba" or "Test".
 
-Web (Playwright, CommonJS module): `module.exports = async ({ page, tap, step, env }) => { … }`.
-`tap(locator, label)` clicks and marks the tap; `step(label, fn)` wraps any other visible action.
+Web (Playwright, CommonJS module): `module.exports = async ({ page, tap, doubleTap, press, swipe, step, env }) => { … }`.
+`tap(locator, label)`, `doubleTap(locator, label)`, `press(locator, label, ms)` and
+`swipe({x, y}, {x, y}, label, ms)` run the gesture and mark it; `step(label, fn)` wraps any other
+visible action (typing, a key), with no marker.
 
 ## 4. Record and compose
 
@@ -70,7 +75,7 @@ other: two Maestro runs at once interfere.
 
 Extract a contact sheet and read it:
 `ffmpeg -i out/x/pr.mp4 -vf "fps=2,scale=480:-1,tile=4x5" -frames:v 1 sheet.png`.
-Check that each caption matches what's on screen, the tap pulses land on the right element,
+Check that each caption matches what's on screen, the gesture markers land on the right element,
 nothing private shows (real customers, tokens, the developer's own account), and the result step
 is long enough to see. Re-record when a flow raced the app (a menu closed early, a spinner in the
 middle).

@@ -44,6 +44,35 @@ class Actions(unittest.TestCase):
         self.assertFalse(found[1]["long"])
 
 
+class Gestures(unittest.TestCase):
+    def entry(self, name, body):
+        return {"command": {name: body}, "metadata": {"status": "COMPLETED", "timestamp": 1000, "duration": 900}}
+
+    def test_long_double_and_plain_taps(self):
+        found = maestro.actions([
+            self.entry("tapOnElement", {"selector": {"textRegex": "8"}, "longPress": True}),
+            self.entry("tapOnElement", {"selector": {"textRegex": "7"}, "repeat": {"repeat": 2, "delay": 100}}),
+            self.entry("tapOnElement", {"selector": {"textRegex": "OK"}}),
+        ])
+        self.assertEqual([a["gesture"] for a in found], ["long", "double", "tap"])
+
+    def test_a_swipe_between_two_points_of_the_screen(self):
+        found = maestro.actions([self.entry("swipeCommand",
+                                            {"startRelative": "50%, 70%", "endRelative": "50%, 30%", "duration": 600})])
+        self.assertEqual(found[0]["path"], ((0.5, 0.7), (0.5, 0.3)))
+        self.assertEqual(found[0]["path_units"], "rel")
+        self.assertEqual(found[0]["move"], 0.6)
+
+    def test_a_swipe_by_direction_and_a_scroll(self):
+        found = maestro.actions([self.entry("swipeCommand", {"direction": "LEFT", "duration": 400}),
+                                 self.entry("scrollCommand", {}),
+                                 self.entry("scrollUntilVisible", {"direction": "DOWN"})])
+        self.assertEqual(found[0]["path"], ((0.8, 0.5), (0.2, 0.5)))
+        # Scrolling the content down: the finger goes up.
+        self.assertEqual(found[1]["path"], found[2]["path"])
+        self.assertGreater(found[1]["path"][0][1], found[1]["path"][1][1])
+
+
 class Taps(unittest.TestCase):
     def test_ios_taps_are_element_centres_in_points(self):
         taps = maestro.taps(IOS_LOG, DAY)

@@ -6,14 +6,15 @@ web page, ready for a pull request and for social media.
 - **Record** with [Maestro](https://maestro.dev) (one YAML flow for iOS and Android) or Playwright
   (web). A setup flow runs off camera (sign in, open the screen); only the demo is recorded, on
   reel's own simulator and emulator, in the video's language, with a clean status bar (9:41).
-- **Compose** with ffmpeg: the waits are cut, the platforms are lined up step by step, every tap
-  gets a pulse (a long press pulses while it holds), every step a caption, and the brand's intro and outro go around it.
+- **Compose** with ffmpeg: the waits are cut, the platforms are lined up step by step, every
+  gesture gets its own marker (a tap pops a ring, a double tap two, a long press fills a ring
+  while it holds, a swipe leaves a trail), every step a caption, and the brand's intro and outro go around it.
 - **Formats:** `pr.mp4` (16:9, platforms side by side with the steps), `social-9x16.mp4`,
   `social-1x1.mp4`, `pr.gif`, `cover.png` and `post.txt`.
 
 ## Install
 
-With [mise](https://mise.jdx.dev): `mise use "github:Juanpe/app-reel@0.1.3"`. Or clone the repo
+With [mise](https://mise.jdx.dev): `mise use "github:Juanpe/app-reel@0.1.4"`. Or clone the repo
 and put `bin/` on your PATH. It's Python 3.9+ with only the standard library, and needs:
 
 | For | Needs |
@@ -41,6 +42,9 @@ reel compose flows/checkout/video.json \
 ```json
 {"title": "Pay from the table's menu", "steps": ["Long-press a table", "Tap «Pay»", "The payment opens"]}
 ```
+
+Web demos are CommonJS modules that get `{ page, tap, doubleTap, press, swipe, step, env }`; the
+helpers mark each gesture (see the top of `reel/web_runner.cjs`).
 
 Flows get the app id as `${MAESTRO_APP_ID}` and secrets as `MAESTRO_*` environment variables;
 reel deletes Maestro's debug output, which copies them. The agent skill in

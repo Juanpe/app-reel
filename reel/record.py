@@ -19,6 +19,16 @@ def _relative(found_actions, start_ms, scale):
     for action in found_actions:
         item = {"start": (action["start_ms"] - start_ms) / 1000, "end": (action["end_ms"] - start_ms) / 1000,
                 "kind": action["kind"], "long": action.get("long", False), "label": action.get("label", "")}
+        if action.get("gesture"):
+            item["gesture"] = action["gesture"]
+        if action.get("path"):
+            # A path in Maestro's units becomes pixels; a fraction of the screen stays one.
+            (x0, y0), (x1, y1) = action["path"]
+            if action.get("path_units") == "abs":
+                item["path"] = {"px": [[x0 * scale, y0 * scale], [x1 * scale, y1 * scale]]}
+            else:
+                item["path"] = {"rel": [[x0, y0], [x1, y1]]}
+            item["move"] = action.get("move", 0.4)
         tap = action.get("tap")
         if tap:
             item["tap"] = {"t": (tap["t_ms"] - start_ms) / 1000, "x": tap["x"] * scale, "y": tap["y"] * scale}

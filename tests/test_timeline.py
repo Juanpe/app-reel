@@ -17,6 +17,10 @@ class KeptSegments(unittest.TestCase):
         segments = tl.kept_segments([(1.0, 2.0), (3.0, 4.0)], [(2.0, 2.5)], 20.0)
         self.assertEqual(segments, [(0.4, 4.0 + tl.HOLD_OUT)])
 
+    def test_a_gesture_is_never_cut_even_if_the_screen_freezes(self):
+        segments = tl.kept_segments([(1.0, 2.0), (8.0, 9.0)], [(2.5, 7.5)], 20.0, protect=[(4.0, 5.0)])
+        self.assertTrue(any(a <= 4.0 and b >= 5.0 for a, b in segments))
+
     def test_never_past_the_end(self):
         self.assertEqual(tl.kept_segments([(1.0, 9.5)], [], 10.0)[-1][1], 10.0)
 

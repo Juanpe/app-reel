@@ -20,9 +20,10 @@ h1 { font-weight: 700; line-height: 1.1; letter-spacing: -0.01em; }
 .steps .on .text { font-weight: 600; }
 .caption { background: $ink; color: #fff; font-weight: 600; display: flex; gap: .45em; align-items: center;
   line-height: 1.2; }
+/* Gesture sprites (reel/gestures.py): every frame of a gesture in its own cell. */
 .sprite { display: flex; flex-wrap: wrap; }
-.cell { position: relative; flex: none; }
-.dot, .ring { position: absolute; left: 50%; top: 50%; box-sizing: border-box; border-radius: 50%; }
-.dot { background: rgba(255, 255, 255, .35); border: 5px solid $accent;
-  box-shadow: 0 0 0 3px rgba(255, 255, 255, .8), 0 6px 18px rgba(0, 0, 0, .25); }
-.ring { border: 4px solid $accent; box-shadow: 0 0 0 2px rgba(255, 255, 255, .7); }
+.gcell { position: relative; flex: none; overflow: hidden; }
+.gdot, .gring { position: absolute; box-sizing: border-box; border-radius: 50%; }
+.gdot { background: rgba(255, 255, 255, .55); border-style: solid; border-color: rgba(0, 0, 0, .45);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, .25), inset 0 0 0 1px rgba(255, 255, 255, .6); }
+.gfill, .gtrail { position: absolute; left: 0; top: 0; overflow: visible; }

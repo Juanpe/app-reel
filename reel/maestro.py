@@ -13,7 +13,7 @@ import shutil
 import subprocess
 import tempfile
 
-from . import ReelError, read
+from . import ReelError, gestures, read
 
 # Maestro commands a viewer sees happen.
 ACTIONS = {
@@ -90,8 +90,40 @@ def parse(work):
     return {"actions": actions(entries), "taps": taps(log_text, day), "scale": scale(log_text)}
 
 
+def _point(value):
+    """Maestro's "50%, 70%" (a fraction of the screen) or {"x":…, "y":…} (its own units)."""
+    if isinstance(value, str) and "%" in value:
+        x, y = (float(v.strip().rstrip("%")) / 100 for v in value.split(","))
+        return "rel", (x, y)
+    if isinstance(value, dict) and "x" in value and "y" in value:
+        return "abs", (float(value["x"]), float(value["y"]))
+    return None, None
+
+
+def swipe_path(name, body):
+    """(units, (from, to), seconds moving) of a swipe or scroll: units "rel" (fractions of the
+    screen) or "abs" (Maestro's own units)."""
+    move = (body.get("duration") or 400) / 1000
+    if name == "swipeCommand":
+        for a, b in (("startRelative", "endRelative"), ("startPoint", "endPoint"), ("start", "end")):
+            ua, pa = _point(body.get(a))
+            ub, pb = _point(body.get(b))
+            if pa and pb and ua == ub:
+                return ua, (pa, pb), move
+        direction = str(body.get("direction") or "UP").upper()
+    elif name == "scrollUntilVisible":
+        # It scrolls the content toward `direction`: the finger moves the other way.
+        content = str(body.get("direction") or "DOWN").upper()
+        direction = {"DOWN": "UP", "UP": "DOWN", "LEFT": "RIGHT", "RIGHT": "LEFT"}.get(content, "UP")
+        move = 0.5
+    else:  # scrollCommand: a vertical scroll down the content
+        direction = "UP"
+    return "rel", gestures.DIRECTIONS.get(direction, gestures.DIRECTIONS["UP"]), move
+
+
 def actions(entries):
-    """[{start_ms, end_ms, kind, long, label}] for the commands a viewer sees, in order."""
+    """[{start_ms, end_ms, kind, gesture, long, label, (path)}] for the commands a viewer sees, in order.
+    gesture is tap, double, long or swipe; other kinds have none."""
     result = []
     for entry in entries:
         name = next(iter(entry["command"]))
@@ -102,13 +134,21 @@ def actions(entries):
         body = entry["command"][name] or {}
         selector = body.get("selector") or {}
         label = selector.get("textRegex") or selector.get("idRegex") or body.get("text") or ""
-        result.append({
+        repeat = (body.get("repeat") or {}).get("repeat", 1) if isinstance(body.get("repeat"), dict) else 1
+        long = bool(body.get("longPress"))
+        item = {
             "start_ms": meta["timestamp"],
             "end_ms": meta["timestamp"] + meta.get("duration", 0),
             "kind": kind,
-            "long": bool(body.get("longPress")),
+            "long": long,
             "label": label,
-        })
+        }
+        if kind == "tap":
+            item["gesture"] = "long" if long else "double" if repeat >= 2 else "tap"
+        elif kind == "swipe":
+            units, path, move = swipe_path(name, body)
+            item.update({"gesture": "swipe", "path_units": units, "path": path, "move": move})
+        result.append(item)
     return result
 
 

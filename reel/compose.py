@@ -12,8 +12,8 @@ import shutil
 import subprocess
 import tempfile
 
-from . import ReelError, log, timeline
-from .render import COLUMNS, Renderer, esc
+from . import ReelError, gestures, log, timeline
+from .render import Renderer, esc
 
 FPS = 30
 INTRO = 2.2
@@ -69,26 +69,41 @@ class Clip:
         self.cut_path = None
         self.cut_duration = 0.0
         self.starts = []
-        self.taps = []  # (time in the cut clip, x, y in recording pixels, long press)
+        self.marks = []  # gestures to draw: {t, gesture, x, y} or {t, gesture: swipe, path, move}
 
     def cut(self, n_steps, work, index):
         spans = [(a["start"], a["end"]) for a in self.actions]
         until = min(self.duration, spans[-1][1] + timeline.HOLD_OUT)
-        self.segments = timeline.kept_segments(spans, freezes(self.video, until), self.duration)
+        self.segments = timeline.kept_segments(spans, freezes(self.video, until), self.duration, self.protected())
         self.cut_duration = sum(b - a for a, b in self.segments)
         moments = []
         for action in self.actions:
             tap = action.get("tap")
             t = timeline.map_time(self.segments, tap["t"] if tap else action["start"])
             moments.append(t)
-            if tap:
-                self.taps.append((t, tap["x"], tap["y"], bool(action.get("long"))))
+            gesture = action.get("gesture") or ("long" if action.get("long") else "tap" if tap else None)
+            if tap and gesture in ("tap", "double", "long"):
+                self.marks.append({"t": t, "gesture": gesture, "x": tap["x"], "y": tap["y"]})
+            elif gesture == "swipe" and action.get("path"):
+                path = action["path"]
+                points = ([[x * self.width, y * self.height] for x, y in path["rel"]] if "rel" in path else path["px"])
+                self.marks.append({"t": t, "gesture": "swipe", "path": points, "move": action.get("move", 0.4)})
         self.starts = timeline.step_starts(moments, n_steps, self.cut_duration)
         parts = "".join(f"[0:v]trim={a:.3f}:{b:.3f},setpts=PTS-STARTPTS[s{i}];" for i, (a, b) in enumerate(self.segments))
         chain = "".join(f"[s{i}]" for i in range(len(self.segments)))
         self.cut_path = os.path.join(work, f"cut{index}.mp4")
         ffmpeg("-i", self.video, "-filter_complex",
                f"{parts}{chain}concat=n={len(self.segments)}:v=1:a=0,fps={FPS}[v]", "-map", "[v]", *encode(self.cut_path))
+
+    def protected(self):
+        """Where a gesture's marker plays: kept even when the screen doesn't change."""
+        spans = []
+        for action in self.actions:
+            gesture = action.get("gesture") or ("long" if action.get("long") else "tap" if action.get("tap") else None)
+            if gesture:
+                t = action["tap"]["t"] if action.get("tap") else action["start"]
+                spans.append((t - 0.1, t + gestures.duration(gesture, action.get("move", 0.4))))
+        return spans
 
     def sync(self, pads, work, index):
         """Holds the last frame of each step as long as pads says; taps move with their step."""
@@ -101,7 +116,11 @@ class Clip:
         out = os.path.join(work, f"sync{index}.mp4")
         ffmpeg("-i", self.cut_path, "-filter_complex", f"{parts}{chain}concat=n={n}:v=1:a=0[v]", "-map", "[v]", *encode(out))
         self.synced_path = out
-        self.synced_taps = [(timeline.synced_time(bounds, pads, t), x, y, long) for t, x, y, long in self.taps]
+        self.synced_marks = []
+        for mark in self.marks:
+            t = timeline.synced_time(bounds, pads, mark["t"])
+            x, y = (mark["x"], mark["y"]) if "x" in mark else mark["path"][0]
+            self.synced_marks.append(dict(mark, t=t, bg=sample_rgb(out, max(0.0, t - 0.05), x, y, self.width, self.height)))
 
     @property
     def portrait(self):
@@ -185,6 +204,41 @@ def frame_markup(spec, layout_name, boxes, clips, step, brand):
     return svg + parts + text_block
 
 
+def sample_rgb(video, t, x, y, width, height):
+    """The average colour of the screen around (x, y) at t, over about the ring's area (small text
+    under the finger would otherwise turn white into grey), or None if ffmpeg can't tell."""
+    size = max(24, min(int(width * 0.12), width, height))
+    left = int(min(max(x - size / 2, 0), width - size))
+    top = int(min(max(y - size / 2, 0), height - size))
+    proc = subprocess.run(["ffmpeg", "-v", "error", "-ss", f"{t:.3f}", "-i", video, "-frames:v", "1",
+                           "-vf", f"crop={size}:{size}:{left}:{top},scale=1:1:flags=area", "-f", "rawvideo",
+                           "-pix_fmt", "rgb24", "-"], capture_output=True)
+    return tuple(proc.stdout[:3]) if proc.returncode == 0 and len(proc.stdout) >= 3 else None
+
+
+def place_gestures(renderer, clips, boxes, d, accent, layout_name):
+    """Sprites to draw and where: ([(path, w, h, count)], [(sprite index, x, y, t)])."""
+    sprites, overlays, cache = [], [], {}
+    for c, (clip, (bx, by, bw, bh)) in enumerate(zip(clips, boxes)):
+        sx, sy = bw / clip.width, bh / clip.height
+        for m, mark in enumerate(clip.synced_marks):
+            color = gestures.ring_color(accent, mark.get("bg"))
+            if mark["gesture"] == "swipe":
+                (x0, y0), (x1, y1) = mark["path"]
+                (left, top), w, h, frames = gestures.swipe_frames(
+                    d, (bx + x0 * sx, by + y0 * sy), (bx + x1 * sx, by + y1 * sy), mark["move"], FPS, color)
+                sprites.append(renderer.sprite(frames, w, h, f"{layout_name}-swipe-{c}-{m}"))
+                overlays.append((len(sprites) - 1, left, top, mark["t"]))
+                continue
+            key = (mark["gesture"], color)
+            if key not in cache:
+                w, h, frames = gestures.tap_frames(mark["gesture"], d, FPS, color)
+                sprites.append(renderer.sprite(frames, w, h, f"{layout_name}-{mark['gesture']}-{color.strip('#')}"))
+                cache[key] = len(sprites) - 1
+            cell = gestures.tap_cell(d)
+            overlays.append((cache[key], bx + mark["x"] * sx - cell / 2, by + mark["y"] * sy - cell / 2, mark["t"]))
+    return sprites, overlays
+
 def compose_format(spec, layout_name, clips, step_starts, total, renderer, out, work):
     brand = renderer.brand
     layout = LAYOUTS[layout_name]
@@ -194,10 +248,8 @@ def compose_format(spec, layout_name, clips, step_starts, total, renderer, out, 
               for i in range(len(spec["steps"]))]
     intro = renderer.card("intro", spec.get("kicker"), spec["title"], W, H)
     outro = renderer.card("outro", None, spec["outro"], W, H)
-    touch_d = max(48, int(min(b[2] for b in boxes) * 0.16))
-    taps = [(t, clip, box, x, y, long) for clip, box in zip(clips, boxes) for t, x, y, long in clip.synced_taps]
-    kinds = sorted({long for *_, long in taps})
-    pulses = {long: renderer.pulse(touch_d, long, FPS) for long in kinds}
+    touch_d = max(40, int(min(b[2] for b in boxes) * 0.13))
+    sprites, overlays = place_gestures(renderer, clips, boxes, touch_d, brand["accent"], layout_name)
 
     inputs, graph = [], []
     for clip in clips:
@@ -205,12 +257,10 @@ def compose_format(spec, layout_name, clips, step_starts, total, renderer, out, 
     for f in frames:
         inputs += ["-loop", "1", "-t", f"{total:.3f}", "-i", f]
     inputs += ["-loop", "1", "-t", f"{INTRO:.2f}", "-i", intro, "-loop", "1", "-t", f"{OUTRO:.2f}", "-i", outro]
-    for long in kinds:
-        path, _, count = pulses[long]
+    for path, _, _, count in sprites:
         inputs += ["-loop", "1", "-framerate", str(FPS), "-t", f"{count / FPS:.3f}", "-i", path]
     n, nf = len(clips), len(frames)
     i_intro, i_outro = n + nf, n + nf + 1
-    i_pulse = {long: n + nf + 2 + k for k, long in enumerate(kinds)}
     graph.append(f"color=c={brand['canvas']}:s={W}x{H}:r={FPS}:d={total:.3f}[bg0]")
     for i, (x, y, w, h) in enumerate(boxes):
         graph.append(f"[{i}:v]scale={w}:{h}:flags=lanczos,setsar=1[p{i}]")
@@ -220,16 +270,13 @@ def compose_format(spec, layout_name, clips, step_starts, total, renderer, out, 
     for k in range(nf):
         graph.append(f"[{last}][{n + k}:v]overlay=0:0:enable='between(t,{marks[k]:.3f},{marks[k + 1] - 0.001:.3f})'[f{k}]")
         last = f"f{k}"
-    # Each tap plays its pulse once: the sprite's frames cropped one by one, shifted to the tap.
-    for long in kinds:
-        mine = [j for j, tap in enumerate(taps) if tap[5] == long]
-        _, cell, _ = pulses[long]
-        graph.append(f"[{i_pulse[long]}:v]format=rgba,crop={cell}:{cell}:'mod(n,{COLUMNS})*{cell}':"
-                     f"'floor(n/{COLUMNS})*{cell}',split={len(mine)}" + "".join(f"[t{j}]" for j in mine))
-    for j, (t, clip, (bx, by, bw, bh), x, y, long) in enumerate(taps):
-        cell = pulses[long][1]
-        px = bx + x * bw / clip.width - cell / 2
-        py = by + y * bh / clip.height - cell / 2
+    # Each gesture plays its sprite once: the frames cropped one by one, shifted to its moment.
+    columns = gestures.COLUMNS
+    for k, (_, w, h, _) in enumerate(sprites):
+        mine = [j for j, overlay in enumerate(overlays) if overlay[0] == k]
+        graph.append(f"[{i_outro + 1 + k}:v]format=rgba,crop={w}:{h}:'mod(n,{columns})*{w}':'floor(n/{columns})*{h}',"
+                     f"split={len(mine)}" + "".join(f"[t{j}]" for j in mine))
+    for j, (_, px, py, t) in enumerate(overlays):
         graph.append(f"[t{j}]setpts=PTS-STARTPTS+{max(0, t - 0.05):.3f}/TB[s{j}]")
         graph.append(f"[{last}][s{j}]overlay={px:.0f}:{py:.0f}:eof_action=pass[k{j}]")
         last = f"k{j}"

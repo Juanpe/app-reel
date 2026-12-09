@@ -19,18 +19,36 @@ MIN_STEP = 1.8
 MIN_LAST_STEP = 2.6
 
 
-def kept_segments(actions, freezes, duration):
+def _subtract(intervals, holes):
+    """intervals minus holes, both [(start, end)]."""
+    result = list(intervals)
+    for h0, h1 in holes:
+        pieces = []
+        for a, b in result:
+            if h1 <= a or h0 >= b:
+                pieces.append((a, b))
+                continue
+            if h0 > a:
+                pieces.append((a, h0))
+            if h1 < b:
+                pieces.append((h1, b))
+        result = pieces
+    return result
+
+
+def kept_segments(actions, freezes, duration, protect=()):
     """The intervals to keep: from just before the first action to a short hold after the last,
     with every long freeze shortened to its head and tail.
 
-    actions: [(start, end)] in order; freezes: [(start, end)] where the image doesn't change.
+    actions: [(start, end)] in order; freezes: [(start, end)] where the image doesn't change;
+    protect: [(start, end)] never cut, even frozen (a gesture's marker is drawn there).
     """
     if not actions:
         return [(0.0, duration)]
     first = max(0.0, actions[0][0] - LEAD_IN)
     last = min(duration, actions[-1][1] + HOLD_OUT)
     segments, t = [], first
-    for a, b in sorted(freezes):
+    for a, b in sorted(_subtract(freezes, protect)):
         if b <= first or a >= last or b - a < MIN_FREEZE:
             continue
         a, b = max(a, first), min(b, last)
