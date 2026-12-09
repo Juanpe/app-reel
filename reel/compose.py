@@ -96,13 +96,14 @@ class Clip:
                f"{parts}{chain}concat=n={len(self.segments)}:v=1:a=0,fps={FPS}[v]", "-map", "[v]", *encode(self.cut_path))
 
     def protected(self):
-        """Where a gesture's marker plays: kept even when the screen doesn't change."""
+        """Where a gesture's marker plays, and the moment before it (what's about to be touched):
+        kept even when the screen doesn't change."""
         spans = []
         for action in self.actions:
             gesture = action.get("gesture") or ("long" if action.get("long") else "tap" if action.get("tap") else None)
             if gesture:
                 t = action["tap"]["t"] if action.get("tap") else action["start"]
-                spans.append((t - 0.1, t + gestures.duration(gesture, action.get("move", 0.4))))
+                spans.append((t - gestures.BEFORE, t + gestures.duration(gesture, action.get("move", 0.4))))
         return spans
 
     def sync(self, pads, work, index):

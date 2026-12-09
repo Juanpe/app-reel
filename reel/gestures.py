@@ -21,6 +21,8 @@ RING_LIFE = 0.45
 RING_GROW = 2.3
 TRAIL = 0.22  # seconds of path the trail covers behind the dot
 COLUMNS = 8
+# Seconds of screen kept before each gesture, even if nothing moves: what's about to be touched.
+BEFORE = 0.8
 
 # Below this contrast with the background, rings turn white (WCAG contrast ratio).
 MIN_RING_CONTRAST = 1.9

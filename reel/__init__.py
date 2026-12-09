@@ -1,7 +1,7 @@
 """reel: short videos of app changes, recorded with Maestro (iOS, Android) or Playwright (web)."""
 import sys
 
-__version__ = "0.1.4"
+__version__ = "0.1.5"
 
 
 class ReelError(Exception):
