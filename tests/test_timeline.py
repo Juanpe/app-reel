@@ -21,6 +21,12 @@ class KeptSegments(unittest.TestCase):
         segments = tl.kept_segments([(1.0, 2.0), (8.0, 9.0)], [(2.5, 7.5)], 20.0, protect=[(4.0, 5.0)])
         self.assertTrue(any(a <= 4.0 and b >= 5.0 for a, b in segments))
 
+    def test_a_freeze_mostly_before_the_lead_in_doesnt_repeat_video(self):
+        # Frozen from 4.0 to 5.4; the clip starts at 5.33. Only 0.07 s of that freeze is kept.
+        segments = tl.kept_segments([(5.93, 9.4), (10.2, 18.6)], [(4.0, 5.4), (7.9, 9.4)], 30.0)
+        for (_, b), (a, _) in zip(segments, segments[1:]):
+            self.assertLessEqual(b, a)
+
     def test_never_past_the_end(self):
         self.assertEqual(tl.kept_segments([(1.0, 9.5)], [], 10.0)[-1][1], 10.0)
 

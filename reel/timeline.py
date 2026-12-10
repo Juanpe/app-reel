@@ -49,9 +49,9 @@ def kept_segments(actions, freezes, duration, protect=()):
     last = min(duration, actions[-1][1] + HOLD_OUT)
     segments, t = [], first
     for a, b in sorted(_subtract(freezes, protect)):
-        if b <= first or a >= last or b - a < MIN_FREEZE:
-            continue
         a, b = max(a, first), min(b, last)
+        if b - a < MIN_FREEZE:
+            continue
         if a + FREEZE_HEAD > t:
             segments.append((t, a + FREEZE_HEAD))
         t = max(t, b - FREEZE_TAIL)
