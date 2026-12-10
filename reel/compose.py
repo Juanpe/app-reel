@@ -89,11 +89,16 @@ class Clip:
                 points = ([[x * self.width, y * self.height] for x, y in path["rel"]] if "rel" in path else path["px"])
                 self.marks.append({"t": t, "gesture": "swipe", "path": points, "move": action.get("move", 0.4)})
         self.starts = timeline.step_starts(moments, n_steps, self.cut_duration)
-        parts = "".join(f"[0:v]trim={a:.3f}:{b:.3f},setpts=PTS-STARTPTS[s{i}];" for i, (a, b) in enumerate(self.segments))
-        chain = "".join(f"[s{i}]" for i in range(len(self.segments)))
+        # The simulator records a frame only when the screen changes: at a constant frame rate first,
+        # so trim keeps the still screen at the start of each segment instead of dropping it (which
+        # would make the cut shorter than map_time says and the gestures late).
+        n = len(self.segments)
+        split = f"[0:v]fps={FPS},split={n}" + "".join(f"[r{i}]" for i in range(n)) + ";"
+        parts = "".join(f"[r{i}]trim={a:.3f}:{b:.3f},setpts=PTS-STARTPTS[s{i}];" for i, (a, b) in enumerate(self.segments))
+        chain = "".join(f"[s{i}]" for i in range(n))
         self.cut_path = os.path.join(work, f"cut{index}.mp4")
         ffmpeg("-i", self.video, "-filter_complex",
-               f"{parts}{chain}concat=n={len(self.segments)}:v=1:a=0,fps={FPS}[v]", "-map", "[v]", *encode(self.cut_path))
+               f"{split}{parts}{chain}concat=n={n}:v=1:a=0[v]", "-map", "[v]", *encode(self.cut_path))
 
     def protected(self):
         """Where a gesture's marker plays, and the moment before it (what's about to be touched):
